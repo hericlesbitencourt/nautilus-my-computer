@@ -19,10 +19,11 @@ menu, so the cache is guaranteed fresh at right-click time.
 
 import gi
 
+gi.require_version("Gdk", "4.0")
 gi.require_version("Gio", "2.0")
 gi.require_version("GLib", "2.0")
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gio, GLib, Gtk
+from gi.repository import Gdk, Gio, GLib, Gtk
 
 from nautilus_my_computer import bookmarks, preferred_folders
 from nautilus_my_computer.common import (
@@ -46,6 +47,20 @@ def attach_file_view_context_menu(ext, win) -> None:
     gesture.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
     gesture.connect("pressed", lambda *_a: GLib.idle_add(inject_file_view_menu_items, ext, win))
     win.add_controller(gesture)
+    # The menu can also be raised from the keyboard, which the click gesture
+    # above never sees.
+    keys = Gtk.EventControllerKey()
+    keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+
+    def context_key(_controller, keyval, _keycode, state):
+        if keyval == Gdk.KEY_Menu or (
+            keyval == Gdk.KEY_F10 and state & Gdk.ModifierType.SHIFT_MASK
+        ):
+            GLib.idle_add(inject_file_view_menu_items, ext, win)
+        return False
+
+    keys.connect("key-pressed", context_key)
+    win.add_controller(keys)
 
 
 def inject_file_view_menu_items(ext, win) -> bool:
